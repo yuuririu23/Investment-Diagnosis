@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>お金タイプ診断（完成版）</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+html, body {height:100%; margin:0; font-family:"Noto Sans JP", sans-serif; background:linear-gradient(160deg, #bbdefb, #e3f2fd, #fff);}
+#app {width:100%; min-height:100vh; display:flex; flex-direction:column; background:#fff;}
+header {padding:18px; text-align:center; background:linear-gradient(90deg, #4a90e2, #81d4fa); color:#fff; font-weight:bold; font-size:20px;}
+main {flex:1; display:flex; flex-direction:column; justify-content:flex-start; align-items:center; padding:30px 0; width:80%; margin:0 auto; text-align:center;}
+footer {background:#fafafa; padding:15px; text-align:center; font-size:13px; color:#777;}
+#startScreen, #question-box, #result {width:100%; max-width:900px; display:none;}
+#startScreen.active, #question-box.active, #result.active {display:block;}
+h2 {margin-bottom:15px;}
+#question {font-size:18px; margin:20px 0;}
+button {display:block; width:100%; max-width:400px; margin:10px auto; padding:16px; font-size:17px; font-weight:bold; border:none; border-radius:30px; cursor:pointer; background:#4a90e2; color:#fff; transition:0.2s;}
+button:hover {transform: scale(1.03);}
+#backBtn {background:#bbb; font-size:14px; padding:10px; width:120px; margin:5px auto; border-radius:25px; display:none;}
+#startBtn {background:#4caf50; font-size:18px;}
+#progress-container {width:80%; background:#eee; border-radius:20px; margin:10px auto 20px; height:10px; overflow:hidden;}
+#progress-bar {height:100%; width:0%; background:linear-gradient(90deg, #4a90e2, #81d4fa); border-radius:20px; transition:width 0.3s ease;}
+#resultCard {background:#fff; border-radius:16px; box-shadow:0 4px 15px rgba(0,0,0,0.1); padding:25px; margin:20px 0; border-top:5px solid #4a90e2;}
+#userType {font-size:24px; font-weight:bold; margin-top:10px;}
+#userDesc {color:#333; margin-top:15px; line-height:1.6;}
+#typesContainer {display:flex; flex-direction:column; gap:20px; padding:15px 0 60px; width:100%;}
+.type-card {background:#fff; border-radius:12px; padding:20px; box-shadow:0 3px 10px rgba(0,0,0,0.1); text-align:left;}
+.type-card.highlight {border:3px solid #4a90e2;}
+@media (max-width: 600px) {main {width:100%; padding:20px;} button {width:100%; max-width:none;}}
+canvas {max-width:500px; margin-top:20px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>💰 お金タイプ診断</header>
+  <main>
+    <!-- スタート画面 -->
+    <div id="startScreen" class="active">
+      <h2>あなたのお金タイプを診断！</h2>
+      <p>いくつかの質問に答えて、あなたの投資・お金の考え方をチェックしましょう。</p>
+      <button id="startBtn">診断をはじめる ▶</button>
+    </div>
+
+    <!-- 質問画面 -->
+    <div id="question-box">
+      <div id="progress-container"><div id="progress-bar"></div></div>
+      <div id="question"></div>
+      <button id="btnA"></button>
+      <button id="btnB"></button>
+      <button id="backBtn">← 戻る</button>
+    </div>
+
+    <!-- 結果画面 -->
+    <div id="result">
+      <div id="resultCard">
+        <h2>あなたのタイプは：</h2>
+        <div id="userType"></div>
+        <p id="userDesc"></p>
+        <a href="https://docs.google.com/presentation/d/1ljA-hfrgPY9p1CbGx27xwh-Wa8jZFSGxWZNrHEvLG0A" target="_blank">💼 詳しく見る（Googleスライド）</a>
+        <button id="restartBtn" style="margin-top:20px;background:#4caf50;">もう一度診断する</button>
+      </div>
+
+      <!-- 集計表示 -->
+      <div id="summarySection">
+        <h2>📊 集計結果</h2>
+        <div id="summaryResult">読み込み中...</div>
+        <canvas id="summaryChart" width="300" height="300"></canvas>
+      </div>
+
+      <!-- 全タイプ -->
+      <h2>全タイプの説明</h2>
+      <div id="typesContainer">
+        <div class="type-card" data-type="配当型"><h3>💵 配当型タイプ</h3><p>会社からのお小遣いのような配当をもらいながら資産を育てるタイプ。安定して少しずつ利益を得たい人向け。</p></div>
+        <div class="type-card" data-type="インデックス"><h3>📊 インデックスタイプ</h3><p>市場全体に分散して資産を増やすタイプ。初心者でも始めやすいです。</p></div>
+        <div class="type-card" data-type="銀行"><h3>🏦 銀行タイプ</h3><p>安全重視、元本保証型。損をしたくない人向け。</p></div>
+        <div class="type-card" data-type="金"><h3>🥇 金タイプ</h3><p>実物資産で守るバランスタイプ。安心感重視。</p></div>
+        <div class="type-card" data-type="積立"><h3>💰 積立タイプ</h3><p>コツコツ長期運用型。毎月の積立で資産を育てます。</p></div>
+        <div class="type-card" data-type="成長株"><h3>📈 成長株タイプ</h3><p>将来性ある企業を見抜く直感派。リスクを取って大きな成長を狙います。</p></div>
+        <div class="type-card" data-type="バリュー株"><h3>💹 バリュー株タイプ</h3><p>本質的な価値を重視。割安銘柄をじっくり保有します。</p></div>
+        <div class="type-card" data-type="テーマ株"><h3>🌟 テーマ株タイプ</h3><p>話題のテーマやトレンド重視。AI・宇宙・脱炭素などに敏感です。</p></div>
+        <div class="type-card" data-type="仮想通貨"><h3>🪙 仮想通貨タイプ</h3><p>新しい技術やチャンスに挑む冒険家タイプ。大胆な判断をします。</p></div>
+        <div class="type-card" data-type="テクニカル"><h3>📊 テクニカルタイプ</h3><p>チャートやデータで戦略的に判断する理論派。</p></div>
+      </div>
+    </div>
+  </main>
+  <footer>© 2025 お金タイプ診断</footer>
+</div>
+
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyyzYYxawzqpKOmFXA-ZMR0UYPWDZm1MdRfBj883le_erglZZq_Y7_qtEVtn9dIfRZY/exec";
+
+const flowQuestions = {
+  q1:{text:"Q1. お金を増やすとき、どちらを重視しますか？", A:{text:"🛡 安全性",next:"q2A"}, B:{text:"🚀 積極性",next:"q2B"}},
+  q2A:{text:"Q2. 資産を守ることと増やすこと、どちらを重視？", A:{text:"守りを重視",next:"q3AA"}, B:{text:"少しずつ増やす",next:"q3AB"}},
+  q3AA:{text:"Q3. 実物資産に安心感を感じる？", A:{text:"はい",next:"金"}, B:{text:"いいえ",next:"銀行"}},
+  q3AB:{text:"Q3. 一度決めたらコツコツ続ける方？", A:{text:"はい",next:"積立"}, B:{text:"いいえ",next:"q4AB"}},
+  q4AB:{text:"Q4. 定期的にお金が入ると安心？", A:{text:"はい",next:"配当型"}, B:{text:"いいえ",next:"インデックス"}},
+  q2B:{text:"Q2. 市場のニュースやトレンドは気になる？", A:{text:"よく見る",next:"q3BA"}, B:{text:"あまり見ない",next:"q3BB"}},
+  q3BA:{text:"Q3. 数字やチャートを見るのが得意？", A:{text:"はい",next:"テクニカル"}, B:{text:"いいえ",next:"成長株"}},
+  q3BB:{text:"Q3. 感覚や直感で判断する方？", A:{text:"はい",next:"テーマ株"}, B:{text:"いいえ",next:"q4BB"}},
+  q4BB:{text:"Q4. 新しい分野にも挑戦したい？", A:{text:"はい",next:"仮想通貨"}, B:{text:"いいえ",next:"バリュー株"}}
+};
+
+const typeIcons = {"配当型":"💵","インデックス":"📊","銀行":"🏦","金":"🥇","積立":"💰","成長株":"📈","バリュー株":"💹","テーマ株":"🌟","仮想通貨":"🪙","テクニカル":"📊"};
+const typeColors = {"配当型":"#4a90e2","インデックス":"#81d4fa","銀行":"#607d8b","金":"#fbc02d","積立":"#4caf50","成長株":"#f06292","バリュー株":"#795548","テーマ株":"#ff9800","仮想通貨":"#9c27b0","テクニカル":"#03a9f4"};
+
+let currentNode="q1";
+let historyStack=[];
+
+function showQuestion(node){
+  const q = flowQuestions[node];
+  if(!q){ showResult(node); return; }
+  document.getElementById("question").innerText = q.text;
+  document.getElementById("btnA").innerText = q.A.text;
+  document.getElementById("btnB").innerText = q.B.text;
+  currentNode = node;
+  document.getElementById("progress-bar").style.width = `${(historyStack.length+1)/4*100}%`;
+  document.getElementById("backBtn").style.display = historyStack.length>0?"block":"none";
+}
+
+function sendResult(type){
+  fetch(SCRIPT_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({type:type})
+  }).then(()=>loadSummary());
+}
+
+function showResult(type){
+  document.getElementById("question-box").classList.remove("active");
+  document.getElementById("result").classList.add("active");
+  const icon = typeIcons[type]||"", color=typeColors[type]||"#4a90e2";
+  document.getElementById("userType").innerText=`${icon} ${type}タイプ`;
+  document.getElementById("userType").style.color=color;
+  document.getElementById("resultCard").style.borderTopColor=color;
+  document.querySelectorAll(".type-card").forEach(c=>{c.classList.toggle("highlight", c.dataset.type===type);});
+  sendResult(type);
+}
+
+function loadSummary(){
+  fetch(SCRIPT_URL)
+    .then(res=>res.json())
+    .then(data=>{
+      let html="";
+      const labels=[], counts=[];
+      for(const [type,count] of Object.entries(data)){
+        html+=`<p>${type}：${count}人</p>`;
+        labels.push(type);
+        counts.push(count);
+      }
+      document.getElementById("summaryResult").innerHTML=html;
+
+      const ctx = document.getElementById("summaryChart").getContext("2d");
+      if(window.summaryChart) window.summaryChart.destroy();
+      window.summaryChart = new Chart(ctx,{
+        type:"pie",
+        data:{
+          labels:labels,
+          datasets:[{
+            data:counts,
+            backgroundColor:["#4a90e2","#81d4fa","#607d8b","#fbc02d","#4caf50","#f06292","#795548","#ff9800","#9c27b0","#03a9f4"]
+          }]
+        },
+        options:{plugins:{legend:{position:"bottom"}, title:{display:true,text:"タイプ別人数の割合",font:{size:16}}}}
+      });
+    })
+    .catch(()=>document.getElementById("summaryResult").innerText="読み込み失敗");
+}
+
+// ボタン操作
+document.getElementById("btnA").onclick=()=>{historyStack.push(currentNode); showQuestion(flowQuestions[currentNode].A.next);};
+document.getElementById("btnB").onclick=()=>{historyStack.push(currentNode); showQuestion(flowQuestions[currentNode].B.next);};
+document.getElementById("backBtn").onclick=()=>{const prev=historyStack.pop(); if(prev) showQuestion(prev);};
+document.getElementById("startBtn").onclick=()=>{document.getElementById("startScreen").classList.remove("active"); document.getElementById("question-box").classList.add("active"); showQuestion("q1");};
+document.getElementById("restartBtn").onclick=()=>{historyStack=[]; document.getElementById("result").classList.remove("active"); document.getElementById("startScreen").classList.add("active"); document.getElementById("progress-bar").style.width="0%";};
+</script>
+</body>
+</html>
